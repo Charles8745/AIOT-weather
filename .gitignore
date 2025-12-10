@@ -67,3 +67,7 @@ htmlcov/
 backup_files/
 *_backup.md
 *_old.py
+
+# SQLite Database
+data.db
+*.db

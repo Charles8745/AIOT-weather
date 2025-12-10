@@ -27,6 +27,16 @@ API_ENDPOINTS = {
 # 快取設定
 CACHE_EXPIRY = 1800  # 30分鐘（秒）
 
+# 資料庫設定
+DATABASE_PATH = "data.db"
+DB_CACHE_TTL = {
+    'forecast': 1800,    # 30 分鐘
+    'week_forecast': 3600,  # 1 小時
+    'aqi': 600,          # 10 分鐘
+    'observation': 600,  # 10 分鐘
+    'warning': 600       # 10 分鐘
+}
+
 # 頁面設定
 PAGE_TITLE = '台灣天氣資訊站'
 PAGE_ICON = '🌤️'

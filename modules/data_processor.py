@@ -5,6 +5,20 @@ from typing import Optional, Dict, List, Any
 from datetime import datetime
 import pandas as pd
 
+# 資料庫管理器（延遲載入以避免循環引入）
+_db_manager = None
+
+def _get_db_manager():
+    """取得資料庫管理器實例"""
+    global _db_manager
+    if _db_manager is None:
+        try:
+            from modules.database import db_manager
+            _db_manager = db_manager
+        except ImportError:
+            _db_manager = None
+    return _db_manager
+
 
 class WeatherDataProcessor:
     """天氣資料處理器"""
@@ -87,11 +101,18 @@ class WeatherDataProcessor:
                     
                     time_periods.append(period_data)
             
-            return {
+            result = {
                 'location': location,
                 'update_time': api_response['records']['datasetDescription']['update_time'] if 'update_time' in api_response['records']['datasetDescription'] else datetime.now().isoformat(),
                 'periods': time_periods
             }
+            
+            # 儲存到資料庫
+            db = _get_db_manager()
+            if db:
+                db.save_forecast(location, time_periods)
+            
+            return result
             
         except Exception as e:
             print(f"解析天氣預報資料時發生錯誤: {e}")

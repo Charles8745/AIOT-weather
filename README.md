@@ -114,6 +114,7 @@ AIOT-weather/
 ├── DEPLOYMENT.md              # 部署指南
 ├── TEST_REPORT.md             # 測試報告
 ├── 程式計劃書.md              # 開發計劃書
+├── data.db                    # SQLite 資料庫（本地快取）
 │
 ├── .streamlit/
 │   └── config.toml            # Streamlit 設定檔
@@ -124,7 +125,8 @@ AIOT-weather/
 ├── modules/
 │   ├── api_client.py          # API 連線模組
 │   ├── data_processor.py      # 資料處理模組
-│   ├── cache_manager.py       # 快取管理模組
+│   ├── cache_manager.py       # 記憶體快取模組
+│   ├── database.py            # SQLite 資料庫模組
 │   └── rate_limiter.py        # 速率限制模組
 │
 ├── components/
@@ -138,6 +140,7 @@ AIOT-weather/
 ├── utils/
 │   ├── constants.py           # 常數定義
 │   ├── helpers.py             # 輔助函數
+│   ├── rate_limiter.py        # API 速率限制
 │   └── ui_helpers.py          # UI 輔助函數
 │
 └── assets/
@@ -164,7 +167,8 @@ AIOT-weather/
 - [x] 天氣警報系統（即時特報顯示）
 
 #### 效能優化
-- [x] 資料快取機制（30分鐘～1小時 TTL）
+- [x] 記憶體快取機制（30分鐘～1小時 TTL）
+- [x] SQLite 持久化儲存（離線備援）
 - [x] API 請求速率限制（60 requests/minute）
 - [x] 錯誤處理與友善提示
 - [x] 效能監控工具
@@ -185,6 +189,7 @@ AIOT-weather/
 |------|------|------|
 | Python | 3.10+ | 主要開發語言 |
 | Streamlit | 1.28.0+ | Web 應用框架 |
+| SQLite | 3.x | 本地資料快取 |
 | Plotly | 5.17.0+ | 互動式圖表 |
 | Folium | 0.15.0+ | 地圖視覺化 |
 | Pandas | 2.0.0+ | 資料處理 |
@@ -211,11 +216,46 @@ AIOT-weather/
         ↓
    資料處理層
         ↓
-   快取管理層
+   快取管理層 ←→ SQLite 資料庫 (data.db)
         ↓
    API 客戶端層
         ↓
 外部 API 服務
+```
+
+### SQLite 資料庫 (data.db)
+
+本專案使用 SQLite 作為本地快取資料庫，提供以下功能：
+
+| 功能 | 說明 |
+|------|------|
+| **減少 API 呼叫** | 儲存 API 回傳資料，避免重複請求 |
+| **離線備援** | API 無法連線時顯示快取的舊資料 |
+| **提升效能** | 本地讀取速度遠快於 API 呼叫 |
+
+**資料表結構**:
+
+| 資料表 | 內容 | TTL (有效期) |
+|--------|------|-------------|
+| `weather_forecasts` | 天氣預報 | 30 分鐘 |
+| `aqi_records` | 空氣品質 (AQI) | 10 分鐘 |
+| `observations` | 觀測站資料 | 10 分鐘 |
+| `weather_warnings` | 天氣警報 | 10 分鐘 |
+
+**查看資料庫內容**:
+
+```bash
+# 查看所有資料表
+sqlite3 data.db ".tables"
+
+# 查看天氣預報資料
+sqlite3 -header -column data.db "SELECT * FROM weather_forecasts;"
+
+# 查看資料筆數統計
+sqlite3 data.db "SELECT 'weather_forecasts' as tbl, COUNT(*) FROM weather_forecasts UNION ALL SELECT 'aqi_records', COUNT(*) FROM aqi_records;"
+
+# 進入互動模式
+sqlite3 data.db
 ```
 
 ## 📊 效能指標
@@ -314,7 +354,31 @@ streamlit run app.py
 3. 查看 Streamlit Cloud 部署日誌
 4. 確認環境變數設定正確
 
+### 資料庫問題
+
+**問題**: 資料庫檔案損壞或無法讀取
+
+**解決方案**:
+1. 刪除 `data.db` 檔案，程式會自動重新建立
+2. 執行 `sqlite3 data.db "VACUUM;"` 修復資料庫
+3. 檢查磁碟空間是否足夠
+
+**問題**: 資料庫過大
+
+**解決方案**:
+```bash
+# 清理 7 天前的舊資料
+sqlite3 data.db "DELETE FROM weather_forecasts WHERE created_at < datetime('now', '-7 days');"
+sqlite3 data.db "VACUUM;"
+```
+
 ## 📝 更新日誌
+
+### v1.1.0 (2025-12-10)
+- ✅ 新增 SQLite 資料庫持久化快取
+- ✅ 支援離線備援功能
+- ✅ 新增資料庫管理模組 (`database.py`)
+- ✅ 優化資料存取效能
 
 ### v1.0.0 (2025-12-03)
 - ✅ 完成核心功能開發
